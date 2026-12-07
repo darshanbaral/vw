@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Bay Tides — NOAA tide & water-level monitor</title>
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.min.css"
+    />
+    <link rel="stylesheet" href="bay-tides.css?v=departure-detail-popovers" />
+  </head>
+  <body>
+    <noscript
+      >This dashboard requires JavaScript to fetch NOAA data and display the
+      interactive chart.</noscript
+    >
+    <main>
+      <header>
+        <div class="brand">
+          <div class="logo" aria-hidden="true">
+            <i class="bi bi-tsunami"></i>
+          </div>
+          <div>
+            <h1>SF Bay Tides</h1>
+          </div>
+        </div>
+      </header>
+      <section class="panel" aria-label="Date range and data controls">
+        <div class="controls">
+          <div class="presets" role="group" aria-label="Quick date ranges">
+            <button data-days="1" class="active">24 hours</button
+            ><button data-days="3">3 days</button
+            ><button data-days="7">7 days</button
+            ><button data-days="31">31 days</button>
+          </div>
+          <div class="date-controls">
+            <div class="field">
+              <label id="start-label" for="start"
+                >Start date · Bay Area time</label
+              ><input id="start" type="date" required />
+            </div>
+            <div class="field">
+              <label id="end-label" for="end">End date · Bay Area time</label
+              ><input id="end" type="date" required />
+            </div>
+            <button id="apply" class="primary">Load range</button>
+          </div>
+          <div>
+            <button
+              id="refresh"
+              title="Fetch new NOAA data for the selected preset or date range"
+            >
+              ↻ Refresh data
+            </button>
+            <span id="status" class="status" role="status" aria-live="polite"
+              >Ready to load</span
+            >
+          </div>
+        </div>
+        <div class="subcontrols">
+          <div class="time-zone-toggle" role="group" aria-label="Time zone">
+            <button type="button" data-time-zone="utc" aria-pressed="false">
+              UTC
+            </button>
+            <button type="button" data-time-zone="viewer" aria-pressed="false">
+              Local time
+            </button>
+            <button type="button" data-time-zone="bay" aria-pressed="true">
+              CA time
+            </button>
+          </div>
+        </div>
+        <div id="notice" class="notice" role="alert"></div>
+      </section>
+      <div class="cards">
+        <section class="card peak-card" aria-labelledby="next-peaks-title">
+          <h2 id="next-peaks-title">Next Peaks</h2>
+          <p>
+            <strong>
+              Palo Alto: <span id="palo-peak-value">—</span>
+              <button type="button" id="palo-peak-datum" class="definition-term" popovertarget="mllw-definition" hidden>MLLW</button>
+            </strong>
+            <span id="palo-peak-time">Waiting for predictions</span>
+          </p>
+          <p>
+            <strong>
+              Coyote Creek: <span id="coyote-peak-value">—</span>
+              <button type="button" id="coyote-peak-datum" class="definition-term" popovertarget="mllw-definition" hidden>MLLW</button>
+            </strong>
+            <span id="coyote-peak-time">Waiting for predictions</span>
+          </p>
+        </section>
+        <section
+          class="card delta-card"
+          aria-labelledby="latest-departures-title"
+        >
+          <h2 id="latest-departures-title">Latest Departures</h2>
+          <p>
+            <strong>Redwood City: <button id="redwood-value" type="button" class="definition-term" popovertarget="redwood-detail" disabled>—</button></strong>
+            <span id="redwood-time">Waiting for observations</span>
+          </p>
+          <p>
+            <strong>San Francisco: <button id="sf-value" type="button" class="definition-term" popovertarget="sf-detail" disabled>—</button></strong>
+            <span id="sf-time">Waiting for observations</span>
+          </p>
+          <div id="redwood-detail" class="definition-popup" popover></div>
+          <div id="sf-detail" class="definition-popup" popover></div>
+        </section>
+      </div>
+      <section class="panel" aria-labelledby="tides-chart-title">
+        <div class="chart-head">
+          <div>
+            <h2 id="tides-chart-title">Predicted tides</h2>
+          </div>
+          <div class="tools">
+            <select id="mode" aria-label="Chart drag mode">
+              <option value="pan">Drag to pan</option>
+              <option value="box">Drag to zoom</option>
+            </select>
+            <button
+              id="left"
+              aria-label="Pan timeline left"
+              title="Pan timeline left"
+            >
+              <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            </button>
+            <button id="zoom-in" aria-label="Zoom in" title="Zoom in">
+              <i class="bi bi-zoom-in" aria-hidden="true"></i>
+            </button>
+            <button id="zoom-out" aria-label="Zoom out" title="Zoom out">
+              <i class="bi bi-zoom-out" aria-hidden="true"></i>
+            </button>
+            <button
+              id="right"
+              aria-label="Pan timeline right"
+              title="Pan timeline right"
+            >
+              <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </button>
+            <button id="reset" aria-label="Reset chart view" title="Reset chart view">
+              <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+            </button>
+
+            <button id="csv" aria-label="Download CSV">
+              <i class="bi bi-download" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+        <div class="legend">
+          <span class="legend-entry">
+            <label>
+              <input type="checkbox" data-series="palo" checked />
+              <i class="swatch swatch-palo"></i>Palo Alto
+            </label>
+            <a
+              class="legend-source"
+              href="https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=9414525"
+              target="_blank"
+              rel="noopener"
+              aria-label="NOAA tide predictions for Palo Alto (opens in a new tab)"
+              title="NOAA tide predictions for Palo Alto"
+            >
+              <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+            </a>
+          </span>
+          <span class="legend-entry">
+            <label>
+              <input type="checkbox" data-series="coyote" checked />
+              <i class="swatch swatch-coyote"></i>Coyote Creek
+            </label>
+            <a
+              class="legend-source"
+              href="https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=9414575"
+              target="_blank"
+              rel="noopener"
+              aria-label="NOAA tide predictions for Coyote Creek (opens in a new tab)"
+              title="NOAA tide predictions for Coyote Creek"
+            >
+              <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+            </a>
+          </span>
+        </div>
+        <div class="chart-wrap">
+          <div
+            id="chart"
+            role="img"
+            aria-label="Predicted tides in feet above local MLLW for Palo Alto and Coyote Creek."
+          ></div>
+          <div id="empty" class="empty-overlay"></div>
+        </div>
+        <div class="chart-caption">
+          <span
+            >The curve uses a half-cosine interpolation between high/low
+            prediction points provided by NOAA.</span
+          >
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="delta-chart-title">
+        <h2 id="delta-chart-title">Observed departures (Δ)</h2>
+        <div class="legend">
+          <span class="legend-entry">
+            <label>
+              <input type="checkbox" data-series="redwood" checked />
+              <i class="swatch swatch-redwood"></i>Redwood City Δ
+            </label>
+            <a
+              class="legend-source"
+              href="https://tidesandcurrents.noaa.gov/waterlevels.html?id=9414523"
+              target="_blank"
+              rel="noopener"
+              aria-label="NOAA water levels for Redwood City (opens in a new tab)"
+              title="NOAA water levels for Redwood City"
+            >
+              <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+            </a>
+          </span>
+          <span class="legend-entry">
+            <label>
+              <input type="checkbox" data-series="sf" checked />
+              <i class="swatch swatch-sf"></i>San Francisco Δ
+            </label>
+            <a
+              class="legend-source"
+              href="https://tidesandcurrents.noaa.gov/waterlevels.html?id=9414290"
+              target="_blank"
+              rel="noopener"
+              aria-label="NOAA water levels for San Francisco (opens in a new tab)"
+              title="NOAA water levels for San Francisco"
+            >
+              <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+            </a>
+          </span>
+        </div>
+        <div class="chart-wrap">
+          <div
+            id="delta-chart"
+            role="img"
+            aria-label="Observed minus predicted water levels in feet for Redwood City and San Francisco."
+          ></div>
+          <div id="delta-empty" class="empty-overlay"></div>
+          <div class="chart-caption">
+            <span>
+              Δ = observed - predicted. Positive means observed is higher than
+              predicted.
+            </span>
+          </div>
+        </div>
+      </section>
+      <section class="panel impacts-card" aria-labelledby="impacts-title">
+        <h2>Datum Information</h2>
+        <div id="mllw-definition" class="definition-popup" popover>
+          Mean Lower Low Water. Predicted tide heights are measured in feet
+          above this local reference level.
+        </div>
+        <div id="navd88-definition" class="definition-popup" popover>North American Vertical Datum of 1988</div>
+        <p>
+          Flooding impacts provided below are based on
+          <strong><button type="button" class="definition-term" popovertarget="navd88-definition">NAVD88</button></strong>
+          elevations. The predicted tides chart shows heights in feet above
+          <strong>local <button type="button" class="definition-term" popovertarget="mllw-definition">MLLW</button></strong>.
+        </p>
+        <ul>
+          <li>
+            At <strong>Palo Alto</strong>, subtract <strong>1 to 1.5 ft</strong>
+            from the chart height. For example, 10 ft
+            <button type="button" class="definition-term" popovertarget="mllw-definition">MLLW</button>
+            is about 8.5 to 9 ft
+            <button type="button" class="definition-term" popovertarget="navd88-definition">NAVD88</button>.
+          </li>
+          <li>
+            At <strong>Coyote Creek</strong>, subtract <strong>2 ft</strong>
+            from the chart height. For example, 11 ft
+            <button type="button" class="definition-term" popovertarget="mllw-definition">MLLW</button>
+            is about 9 ft
+            <button type="button" class="definition-term" popovertarget="navd88-definition">NAVD88</button>.
+          </li>
+        </ul>
+        <h2 id="impacts-title">Flood impacts</h2>
+        <div id="slr-definition" class="definition-popup" popover>Sea level rise</div>
+        <h3>Alviso</h3>
+        <p>
+          <strong>At about 13 ft <button type="button" class="definition-term" popovertarget="navd88-definition">NAVD88</button></strong>;
+          roughly, 100-year coastal
+          flood event + 2 ft
+          <button type="button" class="definition-term" popovertarget="slr-definition">SLR</button>
+        </p>
+        <ul>
+          <li>Flooding may occur.</li>
+        </ul>
+        <h3>Palo Alto</h3>
+        <p>
+          <strong>At 10.8 ft <button type="button" class="definition-term" popovertarget="navd88-definition">NAVD88</button></strong>;
+          roughly, a king tide + 2 ft
+          <button type="button" class="definition-term" popovertarget="slr-definition">SLR</button>
+        </p>
+        <ul>
+          <li>Airfield: 2 ft depth flooding; some buildings flooded.</li>
+        </ul>
+        <p>
+          <strong>At 11.9 ft <button type="button" class="definition-term" popovertarget="navd88-definition">NAVD88</button></strong>;
+          roughly, a 10-year coastal flood
+          event with 2 ft
+          <button type="button" class="definition-term" popovertarget="slr-definition">SLR</button>
+        </p>
+        <ul>
+          <li>Airfield floods to a significant depth of 5 to 8 ft.</li>
+          <li>
+            Most buildings north of 101 have a depth of about 1 to 2 ft. These
+            appear to be office buildings, not residences.
+          </li>
+        </ul>
+        <p>
+          <strong>At 13.02 ft <button type="button" class="definition-term" popovertarget="navd88-definition">NAVD88</button></strong>;
+          about a 100-year coastal flood
+          event with 2 ft
+          <button type="button" class="definition-term" popovertarget="slr-definition">SLR</button>
+        </p>
+        <ul>
+          <li>Airfield: about 10 ft depth of water.</li>
+          <li>
+            Most buildings north of 101 would flood to a depth of up to 5 ft.
+          </li>
+          <li>
+            Flooding starts to spread south of 101, with some residences
+            flooding.
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <script
+      src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js"
+      integrity="sha384-pPi0zxBAoDu6+JXW/C68UZLvBUUtU+7zonhif43rqj7pxsGyqyqzcian2Rj37Rss"
+      crossorigin="anonymous"
+    ></script>
+
+    <script src="bay-tides.js?v=progressive-refresh"></script>
+  </body>
+</html>

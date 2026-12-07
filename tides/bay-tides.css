@@ -1,0 +1,473 @@
+/* Base and typography */
+:root {
+  --ink: #123746;
+  --muted: #607a85;
+  --line: #dce7e9;
+  --coyote: #14532d;
+  --teal: #16867c;
+  --orange: #c45e30;
+  --purple: #815ac1;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f2f6f6;
+  color: var(--ink);
+  font:
+    14px/1.5 system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+main {
+  max-width: 1440px;
+  margin: auto;
+  padding: 30px 40px;
+}
+h1 {
+  font-size: 30px;
+  letter-spacing: -1px;
+  margin: 1px 0;
+}
+h2 {
+  font-size: 17px;
+  margin: 0;
+}
+p {
+  margin: 4px 0;
+  color: var(--muted);
+}
+a {
+  color: #1b6e91;
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+noscript {
+  display: block;
+  padding: 20px;
+  background: #fff2dd;
+}
+
+/* Shared controls */
+label {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--muted);
+}
+button,
+input,
+select {
+  font: inherit;
+  border: 1px solid #ccdce0;
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  min-height: 39px;
+  padding: 8px 11px;
+}
+button {
+  cursor: pointer;
+  font-weight: 600;
+}
+button:hover {
+  background: #edf5f5;
+  border-color: #8cabb5;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 3px solid #77b8ef;
+  outline-offset: 3px;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+.primary {
+  background: var(--ink);
+  color: white;
+  border-color: var(--ink);
+}
+.primary:hover {
+  background: #245467;
+}
+
+/* Header and panels */
+header {
+  margin-bottom: 26px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.logo {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--ink);
+  display: grid;
+  place-items: center;
+  color: #a9e6df;
+}
+.logo .bi {
+  font-size: 28px;
+  line-height: 1;
+}
+.panel,
+.card {
+  background: white;
+  border: 1px solid var(--line);
+}
+.panel {
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 18px;
+}
+
+/* Date range, time zone, and loading state */
+.controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.date-controls {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.presets button,
+#refresh {
+  font-size: 12px;
+  min-height: 33px;
+  padding: 5px 10px;
+}
+.presets button.active {
+  background: #e4f2ef;
+  border-color: #90c6bc;
+  color: #11695e;
+}
+.subcontrols {
+  display: flex;
+  border-top: 1px solid #edf2f3;
+  padding-top: 14px;
+  margin-top: 16px;
+}
+.time-zone-toggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.time-zone-toggle button {
+  min-height: 30px;
+  padding: 4px 9px;
+  font-size: 11px;
+}
+.time-zone-toggle button[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: white;
+}
+.status {
+  font-size: 12px;
+  color: var(--muted);
+}
+.notice {
+  padding: 10px 14px;
+  background: #fff7e9;
+  border: 1px solid #ecd4aa;
+  border-radius: 8px;
+  margin-top: 12px;
+  color: #7d5422;
+  font-size: 12px;
+}
+.notice:empty {
+  display: none;
+}
+
+/* Next peaks and latest departures */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.card {
+  border-radius: 14px;
+  padding: 11px 20px;
+  min-height: 92px;
+}
+.card h2 {
+  font-size: inherit;
+}
+.card p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.card strong {
+  color: var(--ink);
+}
+
+/* Charts, legends, and toolbar */
+.chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 14px 0 14px 0;
+}
+.legend-entry {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  white-space: nowrap;
+}
+.legend label {
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.legend-source {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  line-height: 1;
+}
+.legend input {
+  min-height: 0;
+  padding: 0;
+  accent-color: var(--ink);
+}
+.swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.swatch-palo {
+  background: var(--teal);
+}
+.swatch-coyote {
+  background: var(--coyote);
+}
+.swatch-redwood {
+  background: var(--orange);
+}
+.swatch-sf {
+  background: var(--purple);
+}
+.tools {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.tools button,
+.tools select {
+  min-height: 32px;
+  padding: 4px 9px;
+  font-size: 12px;
+}
+.tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.tools .bi {
+  display: inline-flex;
+  font-size: 14px;
+  line-height: 1;
+}
+.chart-wrap {
+  position: relative;
+}
+#chart,
+#delta-chart {
+  width: 100%;
+}
+#chart {
+  height: 350px;
+}
+#delta-chart {
+  height: 150px;
+}
+.empty-overlay {
+  display: none;
+  position: absolute;
+  top: 40%;
+  left: 15%;
+  right: 15%;
+  text-align: center;
+  color: var(--muted);
+  pointer-events: none;
+  background: #fffffff0;
+  padding: 20px;
+  border-radius: 12px;
+}
+.chart-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  font-size: 11px;
+  color: var(--muted);
+  border-top: 1px solid #edf2f3;
+  padding-top: 12px;
+}
+.tooltip-detail {
+  color: var(--muted);
+}
+
+/* Flood impacts and footer */
+.impacts-card {
+  font-size: 12px;
+  color: var(--muted);
+}
+.impacts-card h2 {
+  color: var(--ink);
+  margin-bottom: 14px;
+}
+.impacts-card h3 {
+  color: var(--ink);
+  font-size: 13px;
+  margin: 16px 0 6px;
+}
+.impacts-card ul {
+  padding-left: 20px;
+  margin: 6px 0 12px;
+}
+.impacts-card li {
+  margin: 5px 0;
+}
+.impacts-card .small-note {
+  font-size: 11px;
+}
+.definition-term {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.18em;
+}
+.definition-term:hover {
+  background: transparent;
+}
+.definition-term:disabled {
+  opacity: 1;
+  cursor: inherit;
+  text-decoration: none;
+}
+.definition-popup {
+  position-area: top;
+  position-try-fallbacks: flip-block, top span-right, bottom span-right,
+    top span-left, bottom span-left;
+  max-width: min(16rem, calc(100vw - 16px));
+  overflow-wrap: anywhere;
+  margin-block: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 2px 8px #12374626;
+}
+@media (max-width: 480px), (max-height: 480px) {
+  .definition-popup {
+    position: fixed;
+    position-area: none;
+    position-try-fallbacks: none;
+    inset: auto 12px max(12px, env(safe-area-inset-bottom)) 12px;
+    width: max-content;
+    max-width: min(16rem, calc(100% - 24px));
+    max-height: calc(100dvh - 24px);
+    margin: 0 auto;
+    overflow: auto;
+  }
+}
+footer {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 18px 2px;
+}
+
+/* Responsive layout */
+@media (max-width: 760px) {
+  main {
+    padding: 20px 14px;
+  }
+  h1 {
+    font-size: 25px;
+  }
+  .panel {
+    padding: 15px;
+  }
+  .presets button {
+    padding-inline: 8px;
+  }
+  .date-controls {
+    gap: 6px;
+  }
+  .date-controls .field {
+    flex: 1;
+    min-width: 0;
+  }
+  .date-controls input {
+    min-width: 0;
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+  .date-controls .primary {
+    font-size: 12px;
+    padding-inline: 6px;
+    white-space: nowrap;
+  }
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .card {
+    padding: 11px 14px;
+  }
+  .chart-caption {
+    flex-direction: column;
+  }
+  #chart {
+    height: 220px;
+  }
+}
+@media (max-width: 360px) {
+  .date-controls input {
+    font-size: 11px;
+  }
+}
