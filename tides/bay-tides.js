@@ -3,9 +3,12 @@ const $ = (id) => document.getElementById(id),
   DAY = 86400000,
   STEP = 360000;
 const PRESET_STORAGE_KEY = "bay-tides-preset-days";
+const THEME_STORAGE_KEY = "bay-tides-color-scheme";
 const DEFAULT_PRESET_DAYS = 1;
 const AUTO_REFRESH_INTERVAL = 5 * 60000;
 const presetButtons = Array.from(document.querySelectorAll("[data-days]"));
+const cssColor = (name) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const TIME_ZONES = {
   utc: { label: "UTC", timeZone: "UTC" },
   viewer: {
@@ -58,7 +61,7 @@ const SOURCES = [
     key: "palo",
     id: "9414525",
     name: "Palo Alto Yacht Harbor",
-    color: "#16867c",
+    color: cssColor("--series-palo"),
     kind: "highlow",
     label: "Palo Alto · approximate",
     csvLabel: "NOAA high/low prediction",
@@ -69,10 +72,10 @@ const SOURCES = [
     key: "coyote",
     id: "9414575",
     name: "Coyote Creek",
-    color: "#14532d",
-    kind: "prediction",
-    label: "Coyote Creek · predicted",
-    csvLabel: "NOAA 6-minute prediction",
+    color: cssColor("--series-coyote"),
+    kind: "highlow",
+    label: "Coyote Creek · approximate",
+    csvLabel: "NOAA high/low prediction",
     minTop: 12,
     lineType: "solid",
   },
@@ -80,7 +83,7 @@ const SOURCES = [
     key: "redwood",
     id: "9414523",
     name: "Redwood City",
-    color: "#c45e30",
+    color: cssColor("--series-redwood"),
     kind: "departure",
     label: "Redwood City · Δ",
     csvLabel: "observed minus predicted",
@@ -91,7 +94,7 @@ const SOURCES = [
     key: "sf",
     id: "9414290",
     name: "San Francisco",
-    color: "#815ac1",
+    color: cssColor("--series-sf"),
     kind: "departure",
     label: "San Francisco · Δ",
     csvLabel: "observed minus predicted",
@@ -111,11 +114,13 @@ const charts = [
     plot: chart,
     empty: $("empty"),
     sources: SOURCES.filter((source) => source.kind !== "departure"),
+    summary: $("tide-data-summary"),
   },
   {
     plot: deltaChart,
     empty: $("delta-empty"),
     sources: SOURCES.filter((source) => source.kind === "departure"),
+    summary: $("departure-data-summary"),
   },
 ];
 const [tideView, departureView] = charts;
@@ -639,6 +644,54 @@ function updateEmptyState() {
     empty.textContent = isLoading ? "Loading NOAA data…" : "No visible data in this range.";
   }
 }
+function updateChartSummary() {
+  for (const { summary, sources } of charts) {
+    const rows = [];
+    for (const source of sources) {
+      if (!isSeriesVisible(source.key)) continue;
+      const points = (datasets[source.key]?.rows || []).filter((point) =>
+        Number.isFinite(point.v),
+      );
+      if (!points.length) continue;
+      const minimum = points.reduce((best, point) =>
+        point.v < best.v ? point : best,
+      );
+      const maximum = points.reduce((best, point) =>
+        point.v > best.v ? point : best,
+      );
+      const latest = points.reduce((best, point) =>
+        point.t > best.t ? point : best,
+      );
+      for (const [metric, point] of [
+        ["Minimum", minimum],
+        ["Maximum", maximum],
+        ["Latest", latest],
+      ]) {
+        const row = document.createElement("tr");
+        for (const value of [
+          source.label,
+          metric,
+          height(point.v, source.kind === "departure") + " ft",
+          fmt(point.t),
+        ]) {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.append(cell);
+        }
+        rows.push(row);
+      }
+    }
+    if (!rows.length) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 4;
+      cell.textContent = "No visible series have loaded data for this range.";
+      row.append(cell);
+      rows.push(row);
+    }
+    summary.replaceChildren(...rows);
+  }
+}
 function visibleData(key, field = "chartData") {
   return isSeriesVisible(key) ? datasets[key]?.[field] || [] : [];
 }
@@ -647,10 +700,16 @@ function updateSeriesVisibility() {
   for (const { plot, sources } of charts) {
     const series = sources.map(({ key }) => ({ id: key, data: visibleData(key) }));
     if (plot === chart)
-      series.push({ id: "highlow", data: visibleData("palo", "highLowData") });
+      series.push(
+        ...tideView.sources.map(({ key }) => ({
+          id: key + "-highlow",
+          data: visibleData(key, "highLowData"),
+        })),
+      );
     plot.setOption({ series });
   }
   updateEmptyState();
+  updateChartSummary();
 }
 function updateDragMode() {
   if (!loaded) return;
@@ -668,25 +727,28 @@ function render() {
   if (!loaded) return;
   const now = Date.now();
   const tideReferenceLines = [
-    [9, "#4c7d79"],
-    [10, "#16736b"],
-    [11, "#123746"],
-  ].map(([level, color]) => ({
-    name: level + " ft",
-    yAxis: level,
-    lineStyle: { color },
-    label: {
-      formatter: "{b}",
-      position: "insideEndTop",
-      color,
-      fontSize: 10,
-    },
-  }));
+    [9, "--chart-reference-9"],
+    [10, "--chart-reference-10"],
+    [11, "--chart-reference-11"],
+  ].map(([level, colorVariable]) => {
+    const color = cssColor(colorVariable);
+    return {
+      name: level + " ft",
+      yAxis: level,
+      lineStyle: { color },
+      label: {
+        formatter: "{b}",
+        position: "insideEndTop",
+        color,
+        fontSize: 10,
+      },
+    };
+  });
   if (now >= loaded.min && now < loaded.max) {
     tideReferenceLines.push({
       xAxis: now,
-      label: { formatter: "Now", color: "#758b94" },
-      lineStyle: { color: "#9bafb7" },
+      label: { formatter: "Now", color: cssColor("--chart-now") },
+      lineStyle: { color: cssColor("--chart-now-line") },
     });
   }
   const lineSeries = (s) => ({
@@ -713,38 +775,50 @@ function render() {
             symbol: "none",
             silent: true,
             label: { show: false },
-            lineStyle: { color: "#97aeb7", width: 1, type: "solid" },
+            lineStyle: {
+              color: cssColor("--chart-axis"),
+              width: 1,
+              type: "solid",
+            },
             data: [{ yAxis: 0 }],
           },
         }
       : {}),
   });
-  const highLowSeries = {
-    id: "highlow",
-    name: "Palo Alto · NOAA high/low",
+  const highLowSeries = tideView.sources.map((source, index) => ({
+    id: source.key + "-highlow",
+    name: source.name + " · NOAA high/low",
     type: "scatter",
     xAxisIndex: 0,
     yAxisIndex: 0,
-    data: visibleData("palo", "highLowData"),
-    symbolSize: 6,
-    itemStyle: { color: "#16867c", borderColor: "#fff", borderWidth: 1 },
-    z: 4,
-    markLine: {
-      symbol: "none",
-      silent: true,
-      lineStyle: { type: "dashed", width: 1 },
-      data: tideReferenceLines,
+    data: visibleData(source.key, "highLowData"),
+    symbolSize: 10,
+    itemStyle: {
+      color: source.color,
+      borderColor: cssColor("--chart-tooltip"),
+      borderWidth: 1,
     },
-  };
+    z: 4,
+    ...(index === 0
+      ? {
+          markLine: {
+            symbol: "none",
+            silent: true,
+            lineStyle: { type: "dashed", width: 1 },
+            data: tideReferenceLines,
+          },
+        }
+      : {}),
+  }));
   const axis = {
     type: "time",
     min: loaded.min,
     max: loaded.max,
-    axisLine: { lineStyle: { color: "#c7d9de" } },
+    axisLine: { lineStyle: { color: cssColor("--chart-axis") } },
     axisTick: { show: false },
-    splitLine: { show: true, lineStyle: { color: "#eef3f4" } },
+    splitLine: { show: true, lineStyle: { color: cssColor("--chart-grid") } },
     axisLabel: {
-      color: "#6b838e",
+      color: cssColor("--chart-text"),
       fontSize: 10,
       hideOverlap: true,
       formatter: (timestamp) => axisFormatter.format(timestamp),
@@ -763,17 +837,19 @@ function render() {
     ) + 0.08;
   const options = {
     animation: false,
+    aria: { enabled: true },
     textStyle: {
       fontFamily: "system-ui, sans-serif",
-      color: "#123746",
+      color: cssColor("--chart-ink"),
     },
     tooltip: {
       trigger: "axis",
       confine: true,
       formatter: tooltip,
       axisPointer: { type: "cross" },
-      textStyle: { fontSize: 12 },
-      borderColor: "#dce7e9",
+      backgroundColor: cssColor("--chart-tooltip"),
+      textStyle: { fontSize: 12, color: cssColor("--chart-ink") },
+      borderColor: cssColor("--chart-border"),
     },
     xAxis: axis,
     toolbox: {
@@ -796,8 +872,8 @@ function render() {
   const yAxis = {
     type: "value",
     nameTextStyle: { fontSize: 10 },
-    axisLabel: { color: "#6b838e", fontSize: 10 },
-    splitLine: { lineStyle: { color: "#e8eff1" } },
+    axisLabel: { color: cssColor("--chart-text"), fontSize: 10 },
+    splitLine: { lineStyle: { color: cssColor("--chart-grid") } },
   };
   const grid = { left: 52, right: 24, top: 25 };
   chart.setOption({
@@ -820,14 +896,14 @@ function render() {
         bottom: 3,
         height: 14,
         filterMode: "none",
-        borderColor: "#dce7e9",
-        fillerColor: "#d2e7e680",
-        handleStyle: { color: "#16867c" },
+        borderColor: cssColor("--chart-border"),
+        fillerColor: cssColor("--chart-filler"),
+        handleStyle: { color: cssColor("--series-palo") },
         textStyle: { fontSize: 10 },
         labelFormatter: (v) => fmt(v),
       },
     ],
-    series: [...tideView.sources.map(lineSeries), highLowSeries],
+    series: [...tideView.sources.map(lineSeries), ...highLowSeries],
   }, true);
   deltaChart.setOption({
     ...options,
@@ -847,6 +923,7 @@ function render() {
     series: departureView.sources.map(lineSeries),
   }, true);
   updateEmptyState();
+  updateChartSummary();
   updateDragMode();
 }
 function applyZoom(plot) {
@@ -979,7 +1056,50 @@ function refreshWhileVisible() {
   if (document.visibilityState !== "visible" || busy) return;
   return load(false, zoom[0] > 0 || zoom[1] < 100);
 }
-$("apply").onclick = () => load(true);
+const colorScheme = window.matchMedia("(prefers-color-scheme: dark)");
+const root = document.documentElement;
+const savedTheme = (() => {
+  try {
+    const theme = localStorage.getItem(THEME_STORAGE_KEY);
+    return theme === "light" || theme === "dark" ? theme : null;
+  } catch {
+    return null;
+  }
+})();
+if (savedTheme) root.dataset.theme = savedTheme;
+function isDarkTheme() {
+  return root.dataset.theme
+    ? root.dataset.theme === "dark"
+    : colorScheme.matches;
+}
+function updateTheme() {
+  const dark = isDarkTheme();
+  const toggle = $("theme-toggle");
+  toggle.setAttribute("aria-pressed", String(dark));
+  toggle.title = dark ? "Switch to light theme" : "Switch to dark theme";
+  $("theme-icon").className = dark ? "bi bi-sun" : "bi bi-moon-stars";
+  $("theme-color").content = dark ? "#10191d" : "#f2f6f6";
+  for (const source of SOURCES)
+    source.color = cssColor("--series-" + source.key);
+  render();
+}
+$("theme-toggle").addEventListener("click", () => {
+  const theme = isDarkTheme() ? "light" : "dark";
+  root.dataset.theme = theme;
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    // Theme changes still apply for this page when storage is blocked.
+  }
+  updateTheme();
+});
+colorScheme.addEventListener("change", () => {
+  if (!root.dataset.theme) updateTheme();
+});
+$("range-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  return load(true);
+});
 $("refresh").onclick = () => load(false);
 presetButtons.forEach((button) => {
   button.onclick = () => {
@@ -1026,6 +1146,7 @@ $("csv").onclick = csv;
 for (const { plot } of charts)
   new ResizeObserver(() => plot.resize()).observe(plot.getDom());
 updateTimeZoneControls();
+updateTheme();
 document.addEventListener("visibilitychange", refreshWhileVisible);
 setInterval(refreshWhileVisible, AUTO_REFRESH_INTERVAL);
 preset(savedPresetDays());

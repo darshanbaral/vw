@@ -3,13 +3,20 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="description"
+      content="NOAA tide predictions and observed water-level departures for San Francisco Bay, with station charts and date-range controls."
+    />
+    <meta id="theme-color" name="theme-color" content="#f2f6f6" />
     <title>Bay Tides — NOAA tide & water-level monitor</title>
     <link
       rel="stylesheet"
       href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.min.css"
+      integrity="sha384-nWN3KqaaVcbEsCjLSV+2jMjh62Iny/+mN3srM8TZeM8N6aj7eDl5wwYggjAJ4/sJ"
+      crossorigin="anonymous"
     />
-    <link rel="stylesheet" href="bay-tides.css?v=departure-detail-popovers" />
+    <link rel="stylesheet" href="bay-tides.css?v=theme-icon-toggle" />
   </head>
   <body>
     <noscript
@@ -19,12 +26,24 @@
     <main>
       <header>
         <div class="brand">
-          <div class="logo" aria-hidden="true">
-            <i class="bi bi-tsunami"></i>
+          <div class="brand-title">
+            <div class="logo" aria-hidden="true">
+              <i class="bi bi-tsunami"></i>
+            </div>
+            <div>
+              <h1>SF Bay Tides</h1>
+            </div>
           </div>
-          <div>
-            <h1>SF Bay Tides</h1>
-          </div>
+          <button
+            id="theme-toggle"
+            class="theme-toggle"
+            type="button"
+            aria-label="Dark theme"
+            aria-pressed="false"
+            title="Switch to dark theme"
+          >
+            <i id="theme-icon" class="bi bi-moon-stars" aria-hidden="true"></i>
+          </button>
         </div>
       </header>
       <section class="panel" aria-label="Date range and data controls">
@@ -35,7 +54,7 @@
             ><button data-days="7">7 days</button
             ><button data-days="31">31 days</button>
           </div>
-          <div class="date-controls">
+          <form id="range-form" class="date-controls">
             <div class="field">
               <label id="start-label" for="start"
                 >Start date · Bay Area time</label
@@ -45,8 +64,8 @@
               <label id="end-label" for="end">End date · Bay Area time</label
               ><input id="end" type="date" required />
             </div>
-            <button id="apply" class="primary">Load range</button>
-          </div>
+            <button id="apply" class="primary" type="submit">Load range</button>
+          </form>
           <div>
             <button
               id="refresh"
@@ -192,10 +211,34 @@
         </div>
         <div class="chart-caption">
           <span
-            >The curve uses a half-cosine interpolation between high/low
+            >The curves use a half-cosine interpolation between high/low
             prediction points provided by NOAA.</span
           >
         </div>
+        <details class="chart-data-summary">
+          <summary>Text summary of chart data</summary>
+          <div class="chart-data-table-wrap">
+            <table class="chart-data-table">
+              <caption>
+                Summary of predicted tide heights for the selected range. Times
+                use the selected time zone.
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Series</th>
+                  <th scope="col">Metric</th>
+                  <th scope="col">Height</th>
+                  <th scope="col">Time</th>
+                </tr>
+              </thead>
+              <tbody id="tide-data-summary">
+                <tr>
+                  <td colspan="4">Load data to see a summary.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
       </section>
       <section class="panel" aria-labelledby="delta-chart-title">
         <h2 id="delta-chart-title">Observed departures (Δ)</h2>
@@ -247,6 +290,30 @@
             </span>
           </div>
         </div>
+        <details class="chart-data-summary">
+          <summary>Text summary of chart data</summary>
+          <div class="chart-data-table-wrap">
+            <table class="chart-data-table">
+              <caption>
+                Summary of observed departures for the selected range. Times
+                use the selected time zone.
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Series</th>
+                  <th scope="col">Metric</th>
+                  <th scope="col">Departure</th>
+                  <th scope="col">Time</th>
+                </tr>
+              </thead>
+              <tbody id="departure-data-summary">
+                <tr>
+                  <td colspan="4">Load data to see a summary.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
       </section>
       <section class="panel impacts-card" aria-labelledby="impacts-title">
         <h2>Datum Information</h2>
@@ -336,6 +403,6 @@
       crossorigin="anonymous"
     ></script>
 
-    <script src="bay-tides.js?v=progressive-refresh"></script>
+    <script src="bay-tides.js?v=high-low-markers"></script>
   </body>
 </html>
