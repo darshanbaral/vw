@@ -80,6 +80,19 @@ const SOURCES = [
     lineType: "solid",
   },
   {
+    key: "mayfield",
+    id: "7050",
+    name: "Mayfield Slough",
+    color: cssColor("--series-mayfield"),
+    kind: "valley",
+    label: "Mayfield Slough · gage 7050",
+    csvLabel: "gage 7050 water level",
+    minTop: 10,
+    sampleInterval: 15 * 60000,
+    yAxisIndex: 1,
+    lineType: "solid",
+  },
+  {
     key: "redwood",
     id: "9414523",
     name: "Redwood City",
@@ -131,7 +144,12 @@ const number = (v) =>
   Number.isFinite(Number(v))
     ? Number(v)
     : null;
-const parseTime = (t) => Date.parse(t.replace(" ", "T") + "Z");
+const parseTime = (t) => {
+  const normalized = t.replace(" ", "T");
+  return Date.parse(
+    /[zZ]|[+-]\d{2}:\d{2}$/.test(normalized) ? normalized : normalized + "Z",
+  );
+};
 function dateInZone(t) {
   const p = dateFormatter.formatToParts(t);
   return ["year", "month", "day"]
@@ -271,11 +289,11 @@ function joinDelta(observed, predicted, min, max) {
       };
     });
 }
-function gapData(rows) {
+function gapData(rows, interval = STEP) {
   const out = [];
   for (const p of rows) {
-    if (out.length && p.t - out[out.length - 1][0] > STEP * 1.5)
-      out.push([p.t - STEP, null]);
+    if (out.length && p.t - out[out.length - 1][0] > interval * 1.5)
+      out.push([p.t - interval, null]);
     out.push([p.t, p.v === null ? null : p.v]);
   }
   return out;
@@ -311,7 +329,7 @@ function prepareDataset(dataset, range, source) {
   return {
     ...dataset,
     byTime: new Map(dataset.rows.map((point) => [point.t, point])),
-    chartData: gapData(dataset.rows),
+    chartData: gapData(dataset.rows, source.sampleInterval),
     highLowData:
       source.kind === "highlow"
         ? dataset.raw
@@ -330,6 +348,41 @@ function prepareDataset(dataset, range, source) {
   };
 }
 async function loadStation(source, range, now) {
+  if (source.kind === "valley") {
+    const pacificDate = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Los_Angeles",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    // Valley Water's API accepts Pacific calendar dates.
+    const startDate = pacificDate.format(range.min);
+    const endDate = pacificDate.format(range.max - 1);
+    const url =
+      "https://alertdata.valleywater.org/SensorData/" +
+      encodeURIComponent(source.id) +
+      "/range/" +
+      startDate +
+      "/" +
+      endDate;
+    const response = await fetch(url, { cache: "no-store" });
+    if (!response.ok) throw Error("Valley Water HTTP " + response.status);
+    const json = await response.json();
+    const rows = (json.data || [])
+      .map((point) => ({
+        t: parseTime(point.timestamp),
+        v: number(point.value),
+      }))
+      .filter(
+        (point) =>
+          Number.isFinite(point.t) &&
+          point.t >= range.min &&
+          point.t < range.max &&
+          point.v !== null,
+      )
+      .sort((a, b) => a.t - b.t);
+    return { raw: rows, rows };
+  }
   if (source.kind === "highlow") {
     const response = await request(
       source.id,
@@ -430,7 +483,7 @@ function updateLoadStatus() {
   $("notice").textContent = failures.length
     ? failures.map(({ key, name }) => name + ": " + datasets[key].error).join(" | ")
     : !pending.length && available === 0
-      ? "NOAA returned no usable data for this range. Try another date range."
+      ? "No usable tide or gage data returned for this range. Try another date range."
       : "";
 }
 async function load(reset = false, keepWindow = false) {
@@ -510,6 +563,7 @@ async function load(reset = false, keepWindow = false) {
         render();
       }),
       ...tideSources.map(async (source) => {
+        if (source.kind !== "highlow") return;
         try {
           nextPeaks[source.key] = { point: await loadNextPeak(source, now) };
         } catch (error) {
@@ -571,7 +625,7 @@ function updateCards() {
         : "No matched observations in loaded range";
   }
   for (const source of SOURCES.filter(
-    (source) => source.kind !== "departure",
+    (source) => source.kind === "highlow",
   )) {
     const peak = nextPeaks[source.key];
     const point = peak?.point;
@@ -701,7 +755,9 @@ function updateSeriesVisibility() {
     const series = sources.map(({ key }) => ({ id: key, data: visibleData(key) }));
     if (plot === chart)
       series.push(
-        ...tideView.sources.map(({ key }) => ({
+        ...tideView.sources
+          .filter((source) => source.kind === "highlow")
+          .map(({ key }) => ({
           id: key + "-highlow",
           data: visibleData(key, "highLowData"),
         })),
@@ -756,7 +812,7 @@ function render() {
     name: s.label,
     type: "line",
     xAxisIndex: 0,
-    yAxisIndex: 0,
+    yAxisIndex: s.yAxisIndex || 0,
     data: visibleData(s.key),
     showSymbol: false,
     symbolSize: 5,
@@ -785,7 +841,9 @@ function render() {
         }
       : {}),
   });
-  const highLowSeries = tideView.sources.map((source, index) => ({
+  const highLowSeries = tideView.sources
+    .filter((source) => source.kind === "highlow")
+    .map((source, index) => ({
     id: source.key + "-highlow",
     name: source.name + " · NOAA high/low",
     type: "scatter",
@@ -826,7 +884,14 @@ function render() {
     axisPointer: { label: { formatter: (p) => fmt(p.value) } },
   };
   const tideTop = Math.max(
-    ...tideView.sources.map((source) => datasets[source.key].top),
+    ...tideView.sources
+      .filter((source) => !source.yAxisIndex)
+      .map((source) => datasets[source.key].top),
+  );
+  const secondaryTop = Math.max(
+    ...tideView.sources
+      .filter((source) => source.yAxisIndex === 1)
+      .map((source) => datasets[source.key].top),
   );
   const departureLimit = (extent) =>
     Math.max(
@@ -878,13 +943,37 @@ function render() {
   const grid = { left: 52, right: 24, top: 25 };
   chart.setOption({
     ...options,
-    grid: { ...grid, bottom: 49 },
-    yAxis: {
-      ...yAxis,
-      name: "Tide · ft MLLW",
-      min: ({ min }) => (Number.isFinite(min) ? Math.min(0, Math.floor(min)) : 0),
-      max: tideTop,
-    },
+    grid: { ...grid, right: 64, bottom: 49 },
+    yAxis: [
+      {
+        ...yAxis,
+        name: "Tide · ft MLLW",
+        min: ({ min }) =>
+          Number.isFinite(min) ? Math.min(0, Math.floor(min)) : 0,
+        max: tideTop,
+      },
+      {
+        ...yAxis,
+        name: "Mayfield · ft NAVD88",
+        position: "right",
+        min: ({ min }) =>
+          Number.isFinite(min) ? Math.min(0, Math.floor(min)) : 0,
+        max: secondaryTop,
+        axisLine: {
+          show: true,
+          lineStyle: { color: cssColor("--series-mayfield") },
+        },
+        axisLabel: {
+          ...yAxis.axisLabel,
+          color: cssColor("--series-mayfield"),
+        },
+        nameTextStyle: {
+          ...yAxis.nameTextStyle,
+          color: cssColor("--series-mayfield"),
+        },
+        splitLine: { show: false },
+      },
+    ],
     dataZoom: [
       insideZoom,
       {

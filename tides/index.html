@@ -16,7 +16,7 @@
       integrity="sha384-nWN3KqaaVcbEsCjLSV+2jMjh62Iny/+mN3srM8TZeM8N6aj7eDl5wwYggjAJ4/sJ"
       crossorigin="anonymous"
     />
-    <link rel="stylesheet" href="bay-tides.css?v=theme-icon-toggle" />
+    <link rel="stylesheet" href="bay-tides.css?v=mayfield-gage" />
   </head>
   <body>
     <noscript
@@ -131,7 +131,7 @@
       <section class="panel" aria-labelledby="tides-chart-title">
         <div class="chart-head">
           <div>
-            <h2 id="tides-chart-title">Predicted tides</h2>
+            <h2 id="tides-chart-title">Tide Predictions and Observations</h2>
           </div>
           <div class="tools">
             <select id="mode" aria-label="Chart drag mode">
@@ -171,7 +171,7 @@
           <span class="legend-entry">
             <label>
               <input type="checkbox" data-series="palo" checked />
-              <i class="swatch swatch-palo"></i>Palo Alto
+              <i class="swatch swatch-palo"></i>Palo Alto<sup>#</sup>
             </label>
             <a
               class="legend-source"
@@ -187,7 +187,7 @@
           <span class="legend-entry">
             <label>
               <input type="checkbox" data-series="coyote" checked />
-              <i class="swatch swatch-coyote"></i>Coyote Creek
+              <i class="swatch swatch-coyote"></i>Coyote Creek<sup>#</sup>
             </label>
             <a
               class="legend-source"
@@ -200,19 +200,37 @@
               <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
             </a>
           </span>
+          <span class="legend-entry">
+            <label>
+              <input type="checkbox" data-series="mayfield" checked />
+              <i class="swatch swatch-mayfield"></i>Mayfield Slough<sup>^</sup>
+            </label>
+            <a
+              class="legend-source"
+              href="https://alert.valleywater.org/?p=sensor&amp;sid=7050&amp;disc=f"
+              target="_blank"
+              rel="noopener"
+              aria-label="Valley Water observations for gage 7050 (opens in a new tab)"
+              title="Valley Water observations for gage 7050"
+            >
+              <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+            </a>
+          </span>
         </div>
         <div class="chart-wrap">
           <div
             id="chart"
             role="img"
-            aria-label="Predicted tides in feet above local MLLW for Palo Alto and Coyote Creek."
+            aria-label="Predicted tides and observed water level for Palo Alto, Coyote Creek, and Mayfield Slough gage 7050."
           ></div>
           <div id="empty" class="empty-overlay"></div>
         </div>
         <div class="chart-caption">
           <span
-            >The curves use a half-cosine interpolation between high/low
-            prediction points provided by NOAA.</span
+            ><sup>#</sup>Predicted tide curves use a half-cosine interpolation between high/low
+            prediction points provided by NOAA.<br> <sup>^</sup>Mayfield Slough is preliminary
+            observed stage data from Valley Water gage 7050, approximately in
+            NAVD88.</span
           >
         </div>
         <details class="chart-data-summary">
@@ -403,6 +421,6 @@
       crossorigin="anonymous"
     ></script>
 
-    <script src="bay-tides.js?v=high-low-markers"></script>
+    <script src="bay-tides.js?v=mayfield-right-axis"></script>
   </body>
 </html>

@@ -24,6 +24,7 @@
   --popover-shadow: #12374626;
   --series-palo: #16867c;
   --series-coyote: #14532d;
+  --series-mayfield: #a64b6f;
   --series-redwood: #c45e30;
   --series-sf: #815ac1;
   --chart-axis: #c7d9de;
@@ -63,6 +64,7 @@
   --popover-shadow: #0008;
   --series-palo: #50c8b9;
   --series-coyote: #79c992;
+  --series-mayfield: #d48aaa;
   --series-redwood: #f39469;
   --series-sf: #b79ae9;
   --chart-axis: #52676f;
@@ -103,6 +105,7 @@
     --popover-shadow: #0008;
     --series-palo: #50c8b9;
     --series-coyote: #79c992;
+    --series-mayfield: #d48aaa;
     --series-redwood: #f39469;
     --series-sf: #b79ae9;
     --chart-axis: #52676f;
@@ -414,6 +417,9 @@ header {
 }
 .swatch-coyote {
   background: var(--series-coyote);
+}
+.swatch-mayfield {
+  background: var(--series-mayfield);
 }
 .swatch-redwood {
   background: var(--series-redwood);
