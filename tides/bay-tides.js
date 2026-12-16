@@ -66,6 +66,8 @@ const SOURCES = [
     label: "Palo Alto · approximate",
     csvLabel: "NOAA high/low prediction",
     minTop: 11,
+    datum: "MLLW",
+    referenceLevels: [9, 10],
     lineType: "dashed",
   },
   {
@@ -77,6 +79,8 @@ const SOURCES = [
     label: "Coyote Creek · approximate",
     csvLabel: "NOAA high/low prediction",
     minTop: 12,
+    datum: "MLLW",
+    referenceLevels: [10, 11],
     lineType: "solid",
   },
   {
@@ -88,8 +92,8 @@ const SOURCES = [
     label: "Mayfield Slough · gage 7050",
     csvLabel: "gage 7050 water level",
     minTop: 10,
+    datum: "NAVD88",
     sampleInterval: 15 * 60000,
-    yAxisIndex: 1,
     lineType: "solid",
   },
   {
@@ -120,23 +124,23 @@ let loaded = null,
   busy = false,
   activePresetDays = null,
   zoom = [0, 100];
-const chart = echarts.init($("chart"), null, { renderer: "canvas" });
-const deltaChart = echarts.init($("delta-chart"), null, { renderer: "canvas" });
-const charts = [
-  {
-    plot: chart,
-    empty: $("empty"),
-    sources: SOURCES.filter((source) => source.kind !== "departure"),
-    summary: $("tide-data-summary"),
-  },
-  {
-    plot: deltaChart,
-    empty: $("delta-empty"),
-    sources: SOURCES.filter((source) => source.kind === "departure"),
-    summary: $("departure-data-summary"),
-  },
-];
-const [tideView, departureView] = charts;
+const initChart = (id) => echarts.init($(id), null, { renderer: "canvas" });
+const tideSources = SOURCES.filter((source) => source.kind !== "departure");
+const tideViews = tideSources.map((source) => ({
+  plot: initChart(source.key + "-chart"),
+  empty: $(source.key + "-empty"),
+  sources: [source],
+  summary: $("tide-data-summary"),
+}));
+const departureView = {
+  plot: initChart("delta-chart"),
+  empty: $("delta-empty"),
+  sources: SOURCES.filter((source) => source.kind === "departure"),
+  summary: $("departure-data-summary"),
+};
+const deltaChart = departureView.plot;
+const charts = [...tideViews, departureView];
+const sliderView = tideViews.at(-1);
 const number = (v) =>
   v !== null &&
   v !== undefined &&
@@ -464,8 +468,8 @@ function setLoading(isLoading) {
   document.querySelectorAll("[data-time-zone]").forEach((button) => {
     button.disabled = isLoading;
   });
-  for (const id of ["chart", "delta-chart"])
-    $(id).setAttribute("aria-busy", String(isLoading));
+  for (const { plot } of charts)
+    plot.getDom().setAttribute("aria-busy", String(isLoading));
 }
 function updateLoadStatus() {
   const available = SOURCES.filter(({ key }) => datasets[key].hasData).length;
@@ -536,7 +540,6 @@ async function load(reset = false, keepWindow = false) {
         },
       ]),
     );
-    const tideSources = tideView.sources;
     nextPeaks = Object.fromEntries(
       tideSources.map(({ key }) => [
         key,
@@ -684,7 +687,7 @@ function tooltip(params) {
   return html;
 }
 function isSeriesVisible(key) {
-  return document.querySelector('[data-series="' + key + '"]').checked;
+  return document.querySelector('[data-series="' + key + '"]')?.checked ?? true;
 }
 function updateEmptyState() {
   for (const { empty, sources } of charts) {
@@ -695,12 +698,14 @@ function updateEmptyState() {
     const isLoading = sources.some(
       (source) => isSeriesVisible(source.key) && datasets[source.key]?.loading,
     );
-    empty.textContent = isLoading ? "Loading NOAA data…" : "No visible data in this range.";
+    empty.textContent = isLoading ? "Loading data…" : "No visible data in this range.";
   }
 }
 function updateChartSummary() {
+  const rowsBySummary = new Map();
   for (const { summary, sources } of charts) {
-    const rows = [];
+    const rows = rowsBySummary.get(summary) || [];
+    rowsBySummary.set(summary, rows);
     for (const source of sources) {
       if (!isSeriesVisible(source.key)) continue;
       const points = (datasets[source.key]?.rows || []).filter((point) =>
@@ -725,7 +730,9 @@ function updateChartSummary() {
         for (const value of [
           source.label,
           metric,
-          height(point.v, source.kind === "departure") + " ft",
+          height(point.v, source.kind === "departure") +
+            " ft" +
+            (source.datum ? " " + source.datum : ""),
           fmt(point.t),
         ]) {
           const cell = document.createElement("td");
@@ -735,6 +742,8 @@ function updateChartSummary() {
         rows.push(row);
       }
     }
+  }
+  for (const [summary, rows] of rowsBySummary) {
     if (!rows.length) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
@@ -752,16 +761,17 @@ function visibleData(key, field = "chartData") {
 function updateSeriesVisibility() {
   if (!loaded) return;
   for (const { plot, sources } of charts) {
-    const series = sources.map(({ key }) => ({ id: key, data: visibleData(key) }));
-    if (plot === chart)
-      series.push(
-        ...tideView.sources
-          .filter((source) => source.kind === "highlow")
-          .map(({ key }) => ({
-          id: key + "-highlow",
-          data: visibleData(key, "highLowData"),
-        })),
-      );
+    const series = sources.flatMap((source) => [
+      { id: source.key, data: visibleData(source.key) },
+      ...(source.kind === "highlow"
+        ? [
+            {
+              id: source.key + "-highlow",
+              data: visibleData(source.key, "highLowData"),
+            },
+          ]
+        : []),
+    ]);
     plot.setOption({ series });
   }
   updateEmptyState();
@@ -782,37 +792,48 @@ function updateDragMode() {
 function render() {
   if (!loaded) return;
   const now = Date.now();
-  const tideReferenceLines = [
-    [9, "--chart-reference-9"],
-    [10, "--chart-reference-10"],
-    [11, "--chart-reference-11"],
-  ].map(([level, colorVariable]) => {
-    const color = cssColor(colorVariable);
-    return {
-      name: level + " ft",
-      yAxis: level,
-      lineStyle: { color },
-      label: {
-        formatter: "{b}",
-        position: "insideEndTop",
-        color,
-        fontSize: 10,
-      },
-    };
-  });
-  if (now >= loaded.min && now < loaded.max) {
-    tideReferenceLines.push({
-      xAxis: now,
-      label: { formatter: "Now", color: cssColor("--chart-now") },
-      lineStyle: { color: cssColor("--chart-now-line") },
+  const nowLine =
+    now >= loaded.min && now < loaded.max
+      ? [
+          {
+            xAxis: now,
+            label: { formatter: "Now", color: cssColor("--chart-now") },
+            lineStyle: { color: cssColor("--chart-now-line") },
+          },
+        ]
+      : [];
+  const referenceLines = (levels = []) =>
+    levels.map((level) => {
+      const color = cssColor("--chart-reference-" + level);
+      return {
+        name: level + " ft",
+        yAxis: level,
+        lineStyle: { color },
+        label: {
+          formatter: "{b}",
+          position: "insideEndTop",
+          color,
+          fontSize: 10,
+        },
+      };
     });
-  }
+  const markLine = (data, lineStyle = { type: "dashed", width: 1 }) =>
+    data.length
+      ? {
+          markLine: {
+            symbol: "none",
+            silent: true,
+            lineStyle,
+            data,
+          },
+        }
+      : {};
   const lineSeries = (s) => ({
     id: s.key,
     name: s.label,
     type: "line",
     xAxisIndex: 0,
-    yAxisIndex: s.yAxisIndex || 0,
+    yAxisIndex: 0,
     data: visibleData(s.key),
     showSymbol: false,
     symbolSize: 5,
@@ -841,9 +862,7 @@ function render() {
         }
       : {}),
   });
-  const highLowSeries = tideView.sources
-    .filter((source) => source.kind === "highlow")
-    .map((source, index) => ({
+  const highLowSeries = (source) => ({
     id: source.key + "-highlow",
     name: source.name + " · NOAA high/low",
     type: "scatter",
@@ -857,17 +876,7 @@ function render() {
       borderWidth: 1,
     },
     z: 4,
-    ...(index === 0
-      ? {
-          markLine: {
-            symbol: "none",
-            silent: true,
-            lineStyle: { type: "dashed", width: 1 },
-            data: tideReferenceLines,
-          },
-        }
-      : {}),
-  }));
+  });
   const axis = {
     type: "time",
     min: loaded.min,
@@ -883,16 +892,6 @@ function render() {
     },
     axisPointer: { label: { formatter: (p) => fmt(p.value) } },
   };
-  const tideTop = Math.max(
-    ...tideView.sources
-      .filter((source) => !source.yAxisIndex)
-      .map((source) => datasets[source.key].top),
-  );
-  const secondaryTop = Math.max(
-    ...tideView.sources
-      .filter((source) => source.yAxisIndex === 1)
-      .map((source) => datasets[source.key].top),
-  );
   const departureLimit = (extent) =>
     Math.max(
       0.1,
@@ -934,6 +933,21 @@ function render() {
     zoomOnMouseWheel: true,
     moveOnMouseMove: $("mode").value === "pan",
   };
+  const sliderZoom = {
+    id: "slider",
+    type: "slider",
+    xAxisIndex: [0],
+    start: zoom[0],
+    end: zoom[1],
+    bottom: 3,
+    height: 14,
+    filterMode: "none",
+    borderColor: cssColor("--chart-border"),
+    fillerColor: cssColor("--chart-filler"),
+    handleStyle: { color: cssColor("--series-palo") },
+    textStyle: { fontSize: 10 },
+    labelFormatter: (v) => fmt(v),
+  };
   const yAxis = {
     type: "value",
     nameTextStyle: { fontSize: 10 },
@@ -941,59 +955,32 @@ function render() {
     splitLine: { lineStyle: { color: cssColor("--chart-grid") } },
   };
   const grid = { left: 52, right: 24, top: 25 };
-  chart.setOption({
-    ...options,
-    grid: { ...grid, right: 64, bottom: 49 },
-    yAxis: [
-      {
+  for (const view of tideViews) {
+    const [source] = view.sources;
+    const hasSlider = view === sliderView;
+    view.plot.setOption({
+      ...options,
+      grid: { ...grid, bottom: hasSlider ? 49 : 28 },
+      yAxis: {
         ...yAxis,
-        name: "Tide · ft MLLW",
+        name: "ft " + source.datum,
         min: ({ min }) =>
           Number.isFinite(min) ? Math.min(0, Math.floor(min)) : 0,
-        max: tideTop,
+        max: datasets[source.key].top,
       },
-      {
-        ...yAxis,
-        name: "Mayfield · ft NAVD88",
-        position: "right",
-        min: ({ min }) =>
-          Number.isFinite(min) ? Math.min(0, Math.floor(min)) : 0,
-        max: secondaryTop,
-        axisLine: {
-          show: true,
-          lineStyle: { color: cssColor("--series-mayfield") },
+      dataZoom: hasSlider ? [insideZoom, sliderZoom] : [insideZoom],
+      series: [
+        {
+          ...lineSeries(source),
+          ...markLine([
+            ...referenceLines(source.referenceLevels),
+            ...nowLine,
+          ]),
         },
-        axisLabel: {
-          ...yAxis.axisLabel,
-          color: cssColor("--series-mayfield"),
-        },
-        nameTextStyle: {
-          ...yAxis.nameTextStyle,
-          color: cssColor("--series-mayfield"),
-        },
-        splitLine: { show: false },
-      },
-    ],
-    dataZoom: [
-      insideZoom,
-      {
-        id: "slider",
-        type: "slider",
-        xAxisIndex: [0],
-        start: zoom[0],
-        end: zoom[1],
-        bottom: 3,
-        height: 14,
-        filterMode: "none",
-        borderColor: cssColor("--chart-border"),
-        fillerColor: cssColor("--chart-filler"),
-        handleStyle: { color: cssColor("--series-palo") },
-        textStyle: { fontSize: 10 },
-        labelFormatter: (v) => fmt(v),
-      },
-    ],
-    series: [...tideView.sources.map(lineSeries), ...highLowSeries],
-  }, true);
+        ...(source.kind === "highlow" ? [highLowSeries(source)] : []),
+      ],
+    }, true);
+  }
   deltaChart.setOption({
     ...options,
     grid: { ...grid, bottom: 28 },
@@ -1021,39 +1008,55 @@ function applyZoom(plot) {
     { silent: true },
   );
 }
-for (const [plot, peer] of [[chart, deltaChart], [deltaChart, chart]]) {
+for (const { plot } of charts) {
   plot.on("datazoom", (event) => {
     const range = event.batch?.[0] || event;
     const { start, end } =
       range.start === undefined ? plot.getOption().dataZoom[0] : range;
     zoom = [start, end];
-    applyZoom(peer);
+    for (const { plot: peer } of charts) if (peer !== plot) applyZoom(peer);
   });
 }
-chart.on("updateAxisPointer", ({ axesInfo }) => {
-  const time = axesInfo?.find((axis) => axis.axisDim === "x")?.value;
-  const timestamp = Math.round(time / STEP) * STEP;
-  const hasSample =
-    Number.isFinite(timestamp) &&
-    departureView.sources.some(
-      ({ key }) =>
-        isSeriesVisible(key) && datasets[key]?.byTime.get(timestamp)?.v != null,
-    );
-  if (hasSample) {
-    const grid = { gridIndex: 0 };
-    const point = deltaChart.convertToPixel(grid, [timestamp, 0]);
-    if (deltaChart.containPixel(grid, point)) {
-      deltaChart.dispatchAction({
-        type: "updateAxisPointer",
-        x: point[0],
-        y: point[1],
-        axesInfo: [{ axisDim: "x", axisIndex: 0, value: timestamp }],
-      });
-      return;
+function hasSampleAt(view, timestamp) {
+  return view.sources.some(({ key }) => {
+    if (!isSeriesVisible(key)) return false;
+    const rows = datasets[key]?.rows || [];
+    if (view === departureView)
+      return datasets[key]?.byTime.get(Math.round(timestamp / STEP) * STEP)?.v != null;
+    return rows.length > 0 && timestamp >= rows[0].t && timestamp <= rows.at(-1).t;
+  });
+}
+let syncingPointer = false;
+for (const view of charts) {
+  view.plot.on("updateAxisPointer", ({ axesInfo }) => {
+    if (syncingPointer) return;
+    syncingPointer = true;
+    try {
+      const timestamp = axesInfo?.find((axis) => axis.axisDim === "x")?.value;
+      for (const peer of charts) {
+        if (peer === view) continue;
+        if (Number.isFinite(timestamp) && hasSampleAt(peer, timestamp)) {
+          const grid = { gridIndex: 0 };
+          const value = peer === departureView ? Math.round(timestamp / STEP) * STEP : timestamp;
+          const point = peer.plot.convertToPixel(grid, [value, 0]);
+          if (peer.plot.containPixel(grid, point)) {
+            peer.plot.dispatchAction({
+              type: "updateAxisPointer",
+              x: point[0],
+              y: point[1],
+              axesInfo: [{ axisDim: "x", axisIndex: 0, value }],
+            });
+            continue;
+          }
+        }
+        peer.plot.dispatchAction({ type: "updateAxisPointer", currTrigger: "leave" });
+        peer.plot.dispatchAction({ type: "hideTip" });
+      }
+    } finally {
+      syncingPointer = false;
     }
-  }
-  deltaChart.dispatchAction({ type: "updateAxisPointer", currTrigger: "leave" });
-});
+  });
+}
 function setZoom(a, b) {
   const width = Math.min(100, Math.max(0.05, b - a));
   a = Math.max(0, Math.min(100 - width, a));

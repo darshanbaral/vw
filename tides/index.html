@@ -16,7 +16,7 @@
       integrity="sha384-nWN3KqaaVcbEsCjLSV+2jMjh62Iny/+mN3srM8TZeM8N6aj7eDl5wwYggjAJ4/sJ"
       crossorigin="anonymous"
     />
-    <link rel="stylesheet" href="bay-tides.css?v=mayfield-gage" />
+    <link rel="stylesheet" href="bay-tides.css?v=separate-tide-charts" />
   </head>
   <body>
     <noscript
@@ -167,12 +167,9 @@
             </button>
           </div>
         </div>
-        <div class="legend">
-          <span class="legend-entry">
-            <label>
-              <input type="checkbox" data-series="palo" checked />
-              <i class="swatch swatch-palo"></i>Palo Alto<sup>#</sup>
-            </label>
+        <div class="tide-chart">
+          <h3 class="tide-chart-title">
+            <i class="swatch swatch-palo" aria-hidden="true"></i>Palo Alto<sup>#</sup>
             <a
               class="legend-source"
               href="https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=9414525"
@@ -183,12 +180,20 @@
             >
               <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
             </a>
-          </span>
-          <span class="legend-entry">
-            <label>
-              <input type="checkbox" data-series="coyote" checked />
-              <i class="swatch swatch-coyote"></i>Coyote Creek<sup>#</sup>
-            </label>
+          </h3>
+          <div class="chart-wrap">
+            <div
+              id="palo-chart"
+              class="tide-plot"
+              role="img"
+              aria-label="Predicted tide in feet above local MLLW for Palo Alto."
+            ></div>
+            <div id="palo-empty" class="empty-overlay"></div>
+          </div>
+        </div>
+        <div class="tide-chart">
+          <h3 class="tide-chart-title">
+            <i class="swatch swatch-coyote" aria-hidden="true"></i>Coyote Creek<sup>#</sup>
             <a
               class="legend-source"
               href="https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=9414575"
@@ -199,12 +204,20 @@
             >
               <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
             </a>
-          </span>
-          <span class="legend-entry">
-            <label>
-              <input type="checkbox" data-series="mayfield" checked />
-              <i class="swatch swatch-mayfield"></i>Mayfield Slough<sup>^</sup>
-            </label>
+          </h3>
+          <div class="chart-wrap">
+            <div
+              id="coyote-chart"
+              class="tide-plot"
+              role="img"
+              aria-label="Predicted tide in feet above local MLLW for Coyote Creek."
+            ></div>
+            <div id="coyote-empty" class="empty-overlay"></div>
+          </div>
+        </div>
+        <div class="tide-chart">
+          <h3 class="tide-chart-title">
+            <i class="swatch swatch-mayfield" aria-hidden="true"></i>Mayfield Slough<sup>^</sup>
             <a
               class="legend-source"
               href="https://alert.valleywater.org/?p=sensor&amp;sid=7050&amp;disc=f"
@@ -215,15 +228,16 @@
             >
               <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
             </a>
-          </span>
-        </div>
-        <div class="chart-wrap">
-          <div
-            id="chart"
-            role="img"
-            aria-label="Predicted tides and observed water level for Palo Alto, Coyote Creek, and Mayfield Slough gage 7050."
-          ></div>
-          <div id="empty" class="empty-overlay"></div>
+          </h3>
+          <div class="chart-wrap">
+            <div
+              id="mayfield-chart"
+              class="tide-plot"
+              role="img"
+              aria-label="Observed water level in feet, approximately NAVD88, for Mayfield Slough gage 7050."
+            ></div>
+            <div id="mayfield-empty" class="empty-overlay"></div>
+          </div>
         </div>
         <div class="chart-caption">
           <span
@@ -238,8 +252,8 @@
           <div class="chart-data-table-wrap">
             <table class="chart-data-table">
               <caption>
-                Summary of predicted tide heights for the selected range. Times
-                use the selected time zone.
+                Summary of tide predictions and observed water levels for the
+                selected range. Times use the selected time zone.
               </caption>
               <thead>
                 <tr>
@@ -421,6 +435,6 @@
       crossorigin="anonymous"
     ></script>
 
-    <script src="bay-tides.js?v=mayfield-right-axis"></script>
+    <script src="bay-tides.js?v=station-reference-lines"></script>
   </body>
 </html>

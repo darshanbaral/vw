@@ -453,12 +453,25 @@ header {
 .chart-wrap {
   position: relative;
 }
-#chart,
+.tide-plot,
 #delta-chart {
   width: 100%;
 }
-#chart {
-  height: 350px;
+.tide-chart + .tide-chart {
+  margin-top: 10px;
+}
+.tide-chart-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 2px;
+  font-size: 13px;
+}
+.tide-plot {
+  height: 210px;
+}
+#mayfield-chart {
+  height: 240px;
 }
 #delta-chart {
   height: 150px;
@@ -645,8 +658,11 @@ footer {
   .chart-caption {
     flex-direction: column;
   }
-  #chart {
-    height: 220px;
+  .tide-plot {
+    height: 180px;
+  }
+  #mayfield-chart {
+    height: 205px;
   }
 }
 @media (max-width: 360px) {
